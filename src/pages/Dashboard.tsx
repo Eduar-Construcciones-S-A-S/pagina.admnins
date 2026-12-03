@@ -92,8 +92,8 @@ function Dashboard() {
     // y bloquear el reingreso offline. La sesión remota se validará al sincronizar.
     // El teléfono debe tener bloqueo de pantalla.
     if (porInactividad && !navigator.onLine && lastPreparedGuideId()) {
-      if (inactivityTimer.current) window.clearTimeout(inactivityTimer.current);
-      inactivityTimer.current = window.setTimeout(() => { void cerrarSesion(true); }, INACTIVITY_LIMIT_MS);
+      if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
+      inactivityTimer.current = setTimeout(() => { void cerrarSesion(true); }, INACTIVITY_LIMIT_MS);
       return;
     }
     await logout();
