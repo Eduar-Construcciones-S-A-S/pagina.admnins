@@ -52,6 +52,8 @@ export default function OfflineSnackSyncBanner() {
     };
   }, [userId, refresh, synchronize]);
   if (!userId) return null;
+  const installed = window.matchMedia("(display-mode: standalone)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true;
   const waiting = operations.filter(x => x.status === "pendiente");
   const review = operations.filter(x => x.status === "revision");
   return <section className={`snack-offline-banner ${online ? "online" : "offline"}`} aria-live="polite">
@@ -75,6 +77,7 @@ export default function OfflineSnackSyncBanner() {
         <CloudUpload size={16}/>{busy ? "Sincronizando…" : "Sincronizar ahora"}
       </button>
     </div>
+    {!installed && <small>Para instalar: iPhone → Safari → Compartir → Añadir a pantalla de inicio. Android → Chrome → Instalar aplicación. Después abre la app instalada con señal y pulsa «Preparar offline».</small>}
     {!online && <small>Los movimientos se guardan en este celular. Conserva la aplicación instalada y no borres sus datos hasta sincronizar.</small>}
     {error && <p className="snack-offline-error">{error}</p>}
     {review.length > 0 && <div className="snack-offline-conflicts">
