@@ -1,0 +1,30 @@
+# Generador temporal: produce PNGs instalables en ambos sistemas sin agregar dependencias al sitio.
+name: Generar iconos PWA de Checua
+on:
+  push:
+    branches: [fix/pwa-logo-checua-mobile]
+    paths:
+      - '.github/workflows/generar-iconos-checua.yml'
+      - 'scripts/generate_checua_pwa_icons.py'
+permissions:
+  contents: write
+jobs:
+  icons:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener rama de corrección
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Preparar Pillow
+        run: python3 -m pip install --user "Pillow>=10,<13"
+      - name: Crear PNG cuadrados desde public/logo.png
+        run: python3 scripts/generate_checua_pwa_icons.py
+      - name: Guardar iconos en la rama
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/checua-app-icon-180-v2.png public/checua-app-icon-192-v2.png public/checua-app-icon-512-v2.png public/checua-app-icon-maskable-v2.png
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "assets(pwa): iconos Checua generados desde logo [skip ci]"
+          git push
