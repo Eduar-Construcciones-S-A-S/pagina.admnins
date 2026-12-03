@@ -1,5 +1,6 @@
 import { supabase } from "../lib/supabase";
-import type { SnackLocationCode, SnackSaleInput, SnackSalePaymentInput } from "./snack.service";
+import { getSnackProducts, getOperationalSnackProducts, type SnackLocationCode, type SnackSaleInput, type SnackSalePaymentInput } from "./snack.service";
+import { getMetodosPagoActivos } from "./medioPago.service";
 
 // La cola es específica de usuario. No almacenamos credenciales ni números
 // completos de tarjeta. Los registros se quitan SOLO tras confirmar Supabase.
@@ -147,4 +148,22 @@ export async function retryOfflineOperation(userId: string, id: string): Promise
   await execute("operations", "readwrite", store => store.put({ ...record, status: "pendiente", error: "" }));
   notify();
   await syncOfflineOperations(userId);
+}
+
+/** Descarga deliberada de los catálogos en línea antes de perder señal. */
+export async function prepareOfflineCatalogs(userId: string, location: SnackLocationCode = "enclave") {
+  if (!navigator.onLine) throw new Error("Conéctate a internet para preparar el modo offline.");
+  await Promise.all([
+    cachedCatalog(userId, "sale:" + location, () => getSnackProducts(false, location)),
+    cachedCatalog(userId, "consumption:" + location, () => getOperationalSnackProducts(location)),
+    cachedCatalog(userId, "payment-methods", getMetodosPagoActivos),
+  ]);
+  notify();
+}
+export async function hasOfflineCatalogs(userId: string, location: SnackLocationCode = "enclave"): Promise<boolean> {
+  const keys = ["sale:" + location, "consumption:" + location, "payment-methods"];
+  const entries = await Promise.all(keys.map(key =>
+    execute<Cached<unknown> | undefined>("catalog", "readonly", store => store.get(userId + "::" + key))
+  ));
+  return entries.every(x => Boolean(x && x.userId === userId));
 }
