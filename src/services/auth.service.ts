@@ -9,6 +9,8 @@ export const login = async (email: string, password: string) => {
 };
 
 export const logout = async () => {
+  // No permitir acceder con caché de guía tras una salida de sesión explícita.
+  try { localStorage.removeItem("checua-offline-last-guia"); } catch { /* sin almacenamiento */ }
   if (!isSupabaseConfigured || !supabase) {
     return { error: null };
   }
