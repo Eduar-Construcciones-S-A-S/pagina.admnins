@@ -1,5 +1,6 @@
 import { supabase } from "../lib/supabase";
 import type { SnackLocationCode } from "./snack.service";
+import { lastPreparedGuideId } from "./role.service";
 
 function client() {
   if (!supabase) throw new Error("Supabase no está configurado");
@@ -19,8 +20,14 @@ export type GuideSalesAccessRow = {
 };
 
 async function cachedPermissions(): Promise<GuideSalesPermissions> {
-  const { data: { session } } = await client().auth.getSession();
-  const userId = session?.user.id;
+  let userId = "";
+  if (!navigator.onLine) userId = lastPreparedGuideId();
+  if (!userId) {
+    try {
+      const { data: { session } } = await client().auth.getSession();
+      userId = session?.user.id || lastPreparedGuideId();
+    } catch { userId = lastPreparedGuideId(); }
+  }
   if (!userId) throw new Error("Inicia sesión con internet para preparar el modo offline.");
   let cached: { userId: string; savedAt: number; permissions: GuideSalesPermissions } | null = null;
   try {
