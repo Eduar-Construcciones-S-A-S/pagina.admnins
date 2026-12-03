@@ -24,7 +24,7 @@
 - También hay un botón **Sincronizar ahora**.
 - El identificador UUID asegura un único descuento por movimiento, aunque la confirmación de red se pierda y la app reintente.
 - Supabase verifica permiso, stock, precios y pagos de nuevo. Si hay un conflicto, la operación queda en **revisión** y NO se aplica. El guía debe consultar con coordinación antes de reintentar.
-- En iPhone no se garantiza la sincronización con la aplicación completamente cerrada.
+- En iPhone no se garantiza la sincronización con la aplicación completamente cerrada. Si la sesión remota caduca durante la caminata, el guía puede continuar guardando movimientos localmente con su perfil previamente validado; deberá volver a identificarse con conexión antes de enviar los registros. El cierre automático por inactividad se posterga mientras el guía está sin señal, por lo que el teléfono debe tener bloqueo de pantalla.
 
 ## Pruebas recomendadas antes de producción (iOS + Android)
 1. Con internet: instalar PWA, iniciar sesión, preparar catálogos y confirmar productos.
@@ -37,7 +37,7 @@
 8. Revisar ventas, inventario y consumo en Página Admin tras la sincronización.
 
 ## Nota de seguridad
-Los registros se almacenan por usuario con IndexedDB. Los permisos offline son una caché temporal (48 horas) de permisos consultados previamente. **Todos** los movimientos se validan otra vez contra Supabase al sincronizar. Un teléfono compartido debe mantenerse protegido con bloqueo de pantalla. Las operaciones no sincronizadas son vulnerables si se borra el almacenamiento del dispositivo.
+Los registros se almacenan por usuario con IndexedDB. El perfil offline se conserva un máximo de 24 horas desde su última validación con conexión, y los permisos se revalidan al sincronizar. **Todos** los movimientos se validan otra vez contra Supabase al sincronizar. Un teléfono compartido debe mantenerse protegido con bloqueo de pantalla. Las operaciones no sincronizadas son vulnerables si se borra el almacenamiento del dispositivo.
 
 ## Implantación
 Esta función está en la rama `feat/guias-offline-snacks-phase1` y PR de pruebas. La base de datos ya tiene la RPC idempotente. No fusionar ni publicar hasta probar en teléfonos reales con modo avión.
