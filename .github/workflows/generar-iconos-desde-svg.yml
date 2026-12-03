@@ -4,6 +4,7 @@ on:
     branches: [fix/pwa-icono-exacto-svg]
     paths:
       - '.github/workflows/generar-iconos-desde-svg.yml'
+      - 'scripts/generate_checua_pwa_icons.py'
 permissions:
   contents: write
 jobs:
