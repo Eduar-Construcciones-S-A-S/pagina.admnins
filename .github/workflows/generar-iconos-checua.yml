@@ -27,4 +27,7 @@ jobs:
           git add public/checua-app-icon-180-v2.png public/checua-app-icon-192-v2.png public/checua-app-icon-512-v2.png public/checua-app-icon-maskable-v2.png
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "assets(pwa): iconos Checua generados desde logo [skip ci]"
-          git push
+          # Puede haber nuevas referencias al logo mientras se crean los PNG.
+          git fetch origin "$GITHUB_REF_NAME"
+          git rebase "origin/$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
