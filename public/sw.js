@@ -10,7 +10,14 @@ self.addEventListener("install",event=>{
     await cache.put("/index.html",html.clone());
     const body=await html.text();
     const assets=[...body.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map(m=>m[1]);
-    await Promise.allSettled([...PUBLIC.filter(x=>x!=="/index.html"),...assets]
+    // JS/CSS de Vite son obligatorios para que realmente abra sin señal.
+    await Promise.all(assets.map(async url=>{
+      const response=await fetch(url);
+      if(!response.ok)throw new Error("Recurso sin guardar: "+url);
+      await cache.put(url,response);
+    }));
+    // Logos y otros recursos decorativos son opcionales.
+    await Promise.allSettled(PUBLIC.filter(x=>x!=="/index.html")
       .map(async url=>{const response=await fetch(url);if(response.ok)await cache.put(url,response);}));
     await self.skipWaiting();
   })());
