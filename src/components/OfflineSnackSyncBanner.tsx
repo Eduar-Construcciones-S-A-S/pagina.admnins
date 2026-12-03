@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, CloudUpload, RefreshCw, Wifi, WifiOff } from "lucide-react";
 import { getCurrentRole } from "../services/role.service";
-import { OFFLINE_EVENT, listOfflineOperations, retryOfflineOperation, syncOfflineOperations, type OfflineOperation } from "../services/offlineSnacks.service";
+import { OFFLINE_EVENT, hasOfflineCatalogs, prepareOfflineCatalogs, listOfflineOperations, retryOfflineOperation, syncOfflineOperations, type OfflineOperation } from "../services/offlineSnacks.service";
+import { getMyGuideSalesPermissions } from "../services/guideSalesAccess.service";
 import "../styles/snacks-offline.css";
 
 /** Visible únicamente al guía; sincroniza al abrir, recuperar señal y volver a la pestaña. */
@@ -10,6 +11,8 @@ export default function OfflineSnackSyncBanner() {
   const [online, setOnline] = useState(() => navigator.onLine);
   const [operations, setOperations] = useState<OfflineOperation[]>([]);
   const [busy, setBusy] = useState(false);
+  const [prepared, setPrepared] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState("");
   const refresh = useCallback(async () => {
     if (!userId) return;
@@ -29,6 +32,7 @@ export default function OfflineSnackSyncBanner() {
   useEffect(() => {
     if (!userId) return;
     void refresh(); void synchronize();
+    void hasOfflineCatalogs(userId).then(setPrepared).catch(() => setPrepared(false));
     const updated = () => { setOnline(navigator.onLine); void refresh(); if (navigator.onLine) void synchronize(); };
     const changed = () => void refresh();
     const visible = () => { if (document.visibilityState === "visible") updated(); };
@@ -56,9 +60,17 @@ export default function OfflineSnackSyncBanner() {
         <strong>{online ? "Con conexión" : "Trabajando sin conexión"}</strong>
       </span>
       <span className="snack-offline-detail">
-        {waiting.length ? `${waiting.length} movimiento(s) pendiente(s) de sincronizar` : "Sin movimientos pendientes"}
+        {waiting.length ? `${waiting.length} movimiento(s) pendiente(s) de sincronizar` : prepared ? "Catálogos del Enclave preparados" : "Preparar catálogos antes de ir al enclave"}
         {review.length > 0 ? ` · ${review.length} en revisión` : ""}
       </span>
+      <button className="snack-offline-button" type="button" disabled={!online || preparing} onClick={() => {
+        setPreparing(true); setError("");
+        void getMyGuideSalesPermissions().then(p => {
+          if (!p.enclave) throw new Error("El guía necesita permiso de ventas en el Enclave para preparar este módulo.");
+          return prepareOfflineCatalogs(userId, "enclave");
+        }).then(() => setPrepared(true)).catch(e => setError(String((e as Error)?.message || e)))
+          .finally(() => setPreparing(false));
+      }}><RefreshCw size={15}/>{preparing ? "Preparando…" : "Preparar offline"}</button>
       <button className="snack-offline-button" type="button" onClick={() => void synchronize()} disabled={busy || !online || !waiting.length}>
         <CloudUpload size={16}/>{busy ? "Sincronizando…" : "Sincronizar ahora"}
       </button>
@@ -77,6 +89,6 @@ export default function OfflineSnackSyncBanner() {
       </div>)}
       <small>Si falta inventario, cambió un precio o se retiró un permiso, consulta a coordinación antes de reintentar. No se ha aplicado el movimiento.</small>
     </div>}
-    {online && !waiting.length && !review.length && <span className="snack-offline-ready"><CheckCircle2 size={14}/> Cola vacía. Prepara los catálogos con señal antes de ir al enclave.</span>}
+    {online && !waiting.length && !review.length && <span className="snack-offline-ready"><CheckCircle2 size={14}/> {prepared ? "Listo para abrir ventas y consumo sin señal." : "Antes de subir al enclave, pulsa «Preparar offline» con señal."}</span>}
   </section>;
 }
