@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""Generar iconos PWA cuadrados a partir del logo que ya existe en public/logo.png."""
+"""Generar iconos PWA PNG desde el SVG exacto aportado por Checua."""
 from pathlib import Path
+from io import BytesIO
+import cairosvg
 from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "public" / "logo.png"
+SOURCE = ROOT / "public" / "checua-offline-icon.svg"
 OUT = ROOT / "public"
 
 def logo_cropped():
-    src = Image.open(SOURCE).convert("RGBA")
+    svg_png = cairosvg.svg2png(url=str(SOURCE), output_width=1273, output_height=955)
+    src = Image.open(BytesIO(svg_png)).convert("RGBA")
     alpha = src.getchannel("A")
     min_alpha, max_alpha = alpha.getextrema()
     if min_alpha < 255:
-        bbox = alpha.getbbox()
+        # El SVG tiene píxeles casi invisibles fuera del logo. Ignorarlos
+        # evita un ícono diminuto en pantallas de inicio.
+        bbox = alpha.point(lambda value: 255 if value >= 245 else 0).getbbox()
     else:
         rgb = src.convert("RGB")
         white = Image.new("RGB", src.size, "white")
@@ -37,7 +42,7 @@ def save_icon(size, filename, scale=0.85):
     canvas.convert("RGB").save(OUT/filename,"PNG",optimize=True)
     print(f"{filename} -> {size}x{size} ({(OUT/filename).stat().st_size} bytes)")
 
-save_icon(180,"checua-app-icon-180-v2.png")
-save_icon(192,"checua-app-icon-192-v2.png")
-save_icon(512,"checua-app-icon-512-v2.png")
-save_icon(512,"checua-app-icon-maskable-v2.png",scale=0.65)
+save_icon(180,"checua-app-icon-180-v3.png")
+save_icon(192,"checua-app-icon-192-v3.png")
+save_icon(512,"checua-app-icon-512-v3.png")
+save_icon(512,"checua-app-icon-maskable-v3.png",scale=0.65)
