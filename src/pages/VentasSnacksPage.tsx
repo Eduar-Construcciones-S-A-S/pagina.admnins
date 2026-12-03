@@ -56,6 +56,7 @@ export default function VentasSnacksPage({
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [online, setOnline] = useState(() => navigator.onLine);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -97,6 +98,9 @@ export default function VentasSnacksPage({
   }, [ubicacion, locationLabel]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { const track = () => setOnline(navigator.onLine);
+    window.addEventListener("online", track); window.addEventListener("offline", track);
+    return () => { window.removeEventListener("online", track); window.removeEventListener("offline", track); }; }, []);
 
   useEffect(() => {
     const refresh = () => void load(true);
@@ -212,11 +216,15 @@ export default function VentasSnacksPage({
         setPayments([emptyPayment()]);
         setSuccess(`Venta de ${money(total)} guardada en este dispositivo. Solo se descontará en Supabase cuando figure como sincronizada.`);
         if (navigator.onLine) {
-          await syncOfflineOperations(guideUserId);
-          const pending = await listOfflineOperations(guideUserId);
-          if (!pending.some(op => op.kind === "venta" && op.location === ubicacion)) {
-            setSuccess(`Venta de ${money(total)} sincronizada correctamente.`);
-            await load(true);
+          try {
+            await syncOfflineOperations(guideUserId);
+            const pending = await listOfflineOperations(guideUserId);
+            if (!pending.some(op => op.kind === "venta" && op.location === ubicacion)) {
+              setSuccess(`Venta de ${money(total)} sincronizada correctamente.`);
+              await load(true);
+            }
+          } catch {
+            setSuccess(`La venta de ${money(total)} quedó guardada en el dispositivo. Reintenta la sincronización cuando mejore la señal.`);
           }
         }
       } else {
@@ -327,8 +335,8 @@ export default function VentasSnacksPage({
       {success && <div className="snack-alert success">{success}</div>}
 
       <div className="snack-kpis">
-        <div><span>Ventas sincronizadas hoy · {locationLabel}</span><b>{sales.length}</b></div>
-        <div><span>Recaudo hoy</span><b>{money(totalToday)}</b></div>
+        <div><span>Ventas sincronizadas hoy · {locationLabel}</span><b>{online ? sales.length : "—"}</b></div>
+        <div><span>Recaudo sincronizado hoy</span><b>{online ? money(totalToday) : "—"}</b></div>
         <div><span>Productos disponibles</span><b>{availableProducts.filter((p) => p.cantidad > 0).length}</b></div>
         <div><span>Unidades en carrito</span><b>{units}</b></div>
       </div>
@@ -520,7 +528,7 @@ export default function VentasSnacksPage({
             onClick={sell}
           >
             <CreditCard size={19} />
-            {saving ? "Guardando…" : guideUserId && !navigator.onLine ? `Guardar venta pendiente · ${money(total)}` : `Cobrar ${money(total)}`}
+            {saving ? "Guardando…" : guideUserId && !online ? `Guardar venta pendiente · ${money(total)}` : `Cobrar ${money(total)}`}
           </button>
         </aside>
       </div>
@@ -530,6 +538,7 @@ export default function VentasSnacksPage({
           <div><strong>Ventas sincronizadas hoy · {locationLabel}</strong></div>
           <span>{todayBogota()}</span>
         </div>
+        {!online && guideUserId && <p className="snack-alert info">El historial requiere conexión. Los movimientos guardados en este dispositivo aparecen en el indicador de sincronización.</p>}
         <div className="snack-table-wrap">
           <table className="snack-table">
             <thead><tr><th>Hora</th><th>Productos</th><th>Métodos de pago</th><th>Referencias</th><th>Vendedor</th><th>Total</th><th></th></tr></thead>
