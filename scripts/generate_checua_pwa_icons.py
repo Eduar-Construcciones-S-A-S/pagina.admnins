@@ -15,7 +15,9 @@ def logo_cropped():
     alpha = src.getchannel("A")
     min_alpha, max_alpha = alpha.getextrema()
     if min_alpha < 255:
-        bbox = alpha.getbbox()
+        # El SVG tiene píxeles casi invisibles fuera del logo. Ignorarlos
+        # evita un ícono diminuto en pantallas de inicio.
+        bbox = alpha.point(lambda value: 255 if value >= 190 else 0).getbbox()
     else:
         rgb = src.convert("RGB")
         white = Image.new("RGB", src.size, "white")
