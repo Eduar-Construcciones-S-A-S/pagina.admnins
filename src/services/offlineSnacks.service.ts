@@ -153,6 +153,14 @@ export async function retryOfflineOperation(userId: string, id: string): Promise
 /** Descarga deliberada de los catálogos en línea antes de perder señal. */
 export async function prepareOfflineCatalogs(userId: string, location: SnackLocationCode = "enclave") {
   if (!navigator.onLine) throw new Error("Conéctate a internet para preparar el modo offline.");
+  if (import.meta.env.PROD) {
+    if (!("serviceWorker" in navigator)) throw new Error("Tu navegador no admite el modo PWA offline.");
+    await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<never>((_, reject) => window.setTimeout(() =>
+        reject(new Error("La instalación offline no está preparada. Recarga la aplicación con buena señal.")), 10000)),
+    ]);
+  }
   await Promise.all([
     cachedCatalog(userId, "sale:" + location, () => getSnackProducts(false, location)),
     cachedCatalog(userId, "consumption:" + location, () => getOperationalSnackProducts(location)),
