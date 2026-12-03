@@ -10,17 +10,31 @@ export type CurrentRole = {
 };
 
 const CACHED_ROLE_PREFIX = "checua-offline-role-";
-const MAX_OFFLINE_ROLE_AGE = 48 * 60 * 60 * 1000;
+const MAX_OFFLINE_ROLE_AGE = 24 * 60 * 60 * 1000;
+const LAST_GUIDE_KEY = "checua-offline-last-guia";
+export function lastPreparedGuideId(): string {
+  try { return localStorage.getItem(LAST_GUIDE_KEY) || ""; } catch { return ""; }
+}
 
 async function offlineRole(): Promise<CurrentRole | null> {
   if (!supabase) return null;
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session?.user?.id) return null;
+  let userId = "";
+  // En una excursión larga, el JWT podría expirar mientras no hay red.
+  // La caché offline autorizada previamente (máx. 24 h) permite guardar
+  // movimientos, pero su envío siempre exige volver a autenticar en Supabase.
+  if (!navigator.onLine) userId = lastPreparedGuideId();
+  if (!userId) {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      userId = session?.user?.id || lastPreparedGuideId();
+    } catch { userId = lastPreparedGuideId(); }
+  }
+  if (!userId) return null;
   try {
-    const raw = localStorage.getItem(CACHED_ROLE_PREFIX + session.user.id);
+    const raw = localStorage.getItem(CACHED_ROLE_PREFIX + userId);
     if (!raw) return null;
     const value = JSON.parse(raw) as CurrentRole & { savedAt: number };
-    if (value.userId !== session.user.id || Date.now() - value.savedAt > MAX_OFFLINE_ROLE_AGE) return null;
+    if (value.userId !== userId || value.role !== "guia" || Date.now() - value.savedAt > MAX_OFFLINE_ROLE_AGE) return null;
     return value;
   } catch { return null; }
 }
@@ -48,7 +62,11 @@ export async function getCurrentRole(): Promise<CurrentRole | null> {
       role: roleName as AppRole, username: String((data as any)?.username ?? ""),
       email: user.email?.trim() || "", userId: user.id,
     };
-    try { localStorage.setItem(CACHED_ROLE_PREFIX + user.id, JSON.stringify({ ...current, savedAt: Date.now() })); } catch { /* caché no disponible */ }
+    try {
+      localStorage.setItem(CACHED_ROLE_PREFIX + user.id, JSON.stringify({ ...current, savedAt: Date.now() }));
+      if (current.role === "guia") localStorage.setItem(LAST_GUIDE_KEY, user.id);
+      else localStorage.removeItem(LAST_GUIDE_KEY);
+    } catch { /* caché no disponible */ }
     return current;
   } catch (error) {
     if (!navigator.onLine || /fetch|network|load failed|timeout/i.test(String(error))) return offlineRole();
