@@ -26,7 +26,7 @@ let syncPromise: Promise<void> | null = null;
 function openDb(): Promise<IDBDatabase> {
   if (!("indexedDB" in window)) return Promise.reject(new Error("Este dispositivo no permite almacenar movimientos sin conexión."));
   if (dbPromise) return dbPromise;
-  dbPromise = new Promise((resolve, reject) => {
+  dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, SCHEMA);
     request.onupgradeneeded = () => {
       const db = request.result;
@@ -36,7 +36,7 @@ function openDb(): Promise<IDBDatabase> {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   }).catch(error => { dbPromise = null; throw error; });
-  return dbPromise;
+  return dbPromise!;
 }
 async function execute<T>(store: "operations" | "catalog", mode: IDBTransactionMode,
   action: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
