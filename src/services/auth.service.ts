@@ -10,7 +10,14 @@ export const login = async (email: string, password: string) => {
 
 export const logout = async () => {
   // No permitir acceder con caché de guía tras una salida de sesión explícita.
-  try { localStorage.removeItem("checua-offline-last-guia"); } catch { /* sin almacenamiento */ }
+  try {
+    const previousGuideId = localStorage.getItem("checua-offline-last-guia");
+    localStorage.removeItem("checua-offline-last-guia");
+    if (previousGuideId) {
+      localStorage.removeItem("checua-offline-role-" + previousGuideId);
+      localStorage.removeItem("checua-guide-access-" + previousGuideId);
+    }
+  } catch { /* sin almacenamiento */ }
   if (!isSupabaseConfigured || !supabase) {
     return { error: null };
   }
