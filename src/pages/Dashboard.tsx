@@ -7,7 +7,7 @@ import "../styles/sidebar-admin.css";
 import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
 import { logout } from "../services/auth.service";
 import OfflineSnackSyncBanner from "../components/OfflineSnackSyncBanner";
-import { appRoleLabel, getCurrentRole, type AppRole } from "../services/role.service";
+import { appRoleLabel, getCurrentRole, lastPreparedGuideId, type AppRole } from "../services/role.service";
 import { getMyGuideSalesPermissions, type GuideSalesPermissions } from "../services/guideSalesAccess.service";
 import { CalendarDays, Package, Users, UserCheck, LogOut, Menu, X, LayoutDashboard, ClipboardList, ChevronLeft, ChevronRight, Settings2, Tags, ShoppingCart, Boxes, CirclePlus, Store, ArrowRightLeft, ShieldCheck, HandCoins, PackageMinus, History, Bot } from "lucide-react";
 
@@ -87,7 +87,18 @@ function Dashboard() {
   }, [menuOpen]);
   useEffect(() => { document.body.style.overflow = menuOpen ? "hidden" : ""; return () => { document.body.style.overflow = ""; }; }, [menuOpen]);
 
-  const cerrarSesion = async (porInactividad = false) => { await logout(); navigate("/", { replace: true, state: porInactividad ? { motivo: "inactividad" } : undefined }); };
+  const cerrarSesion = async (porInactividad = false) => {
+    // Al trabajar sin señal, no cerrar automáticamente una sesión de guía
+    // y bloquear el reingreso offline. La sesión remota se validará al sincronizar.
+    // El teléfono debe tener bloqueo de pantalla.
+    if (porInactividad && !navigator.onLine && lastPreparedGuideId()) {
+      if (inactivityTimer.current) window.clearTimeout(inactivityTimer.current);
+      inactivityTimer.current = window.setTimeout(() => { void cerrarSesion(true); }, INACTIVITY_LIMIT_MS);
+      return;
+    }
+    await logout();
+    navigate("/", { replace: true, state: porInactividad ? { motivo: "inactividad" } : undefined });
+  };
   const handleLogout = () => cerrarSesion(false);
 
   useEffect(() => {
