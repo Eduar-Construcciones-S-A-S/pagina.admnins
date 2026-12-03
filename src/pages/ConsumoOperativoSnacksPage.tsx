@@ -155,11 +155,15 @@ export default function ConsumoOperativoSnacksPage() {
         setCart({});
         setSuccess(`Consumo de ${units} unidad(es) guardado en este dispositivo. El servidor lo descontará al sincronizar.`);
         if (navigator.onLine) {
-          await syncOfflineOperations(guideUserId);
-          const pending = await listOfflineOperations(guideUserId);
-          if (!pending.some(op => op.kind === "consumo" && op.location === ubicacion)) {
-            setSuccess(`Consumo operativo de ${units} unidad(es) sincronizado correctamente.`);
-            await load(true);
+          try {
+            await syncOfflineOperations(guideUserId);
+            const pending = await listOfflineOperations(guideUserId);
+            if (!pending.some(op => op.kind === "consumo" && op.location === ubicacion)) {
+              setSuccess(`Consumo operativo de ${units} unidad(es) sincronizado correctamente.`);
+              await load(true);
+            }
+          } catch {
+            setSuccess(`El consumo de ${units} unidad(es) quedó guardado localmente. Reintenta la sincronización al recuperar señal.`);
           }
         }
       } else {
